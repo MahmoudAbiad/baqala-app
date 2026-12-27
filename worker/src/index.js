@@ -8,6 +8,7 @@ import {
   validateProduct,
   validateShop,
 } from "./validate.js";
+import { emptyState, evaluate, onFailure } from "./authguard.js";
 
 const APK_URL =
   "https://github.com/MahmoudAbiad/baqala-app/releases/latest/download/baqala.apk";
@@ -62,10 +63,87 @@ async function isAdmin(request, env) {
   return timingSafeEqual(await sha256Hex(pin), env.ADMIN_PIN_HASH.toLowerCase());
 }
 
+// تقييد تخمين الرمز: جدول محاولات فاشلة في D1 لكل IP، قفل تصاعدي،
+// وفشل مغلق — إن تعطل المقيّد تُرفض الكتابة بدل فتح باب التخمين.
+let authTableReady = false;
+async function ensureAuthTable(env) {
+  if (authTableReady) return;
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS auth_attempts (
+       ip TEXT PRIMARY KEY, failures INTEGER NOT NULL DEFAULT 0,
+       window_start INTEGER NOT NULL DEFAULT 0,
+       locked_until INTEGER NOT NULL DEFAULT 0,
+       lock_count INTEGER NOT NULL DEFAULT 0)`,
+  ).run();
+  authTableReady = true;
+}
+
 async function requireAdmin(request, env) {
-  const result = await isAdmin(request, env);
-  if (result === null) return json(request, { error: "الإدارة غير مهيأة على الخادم بعد" }, 503);
-  if (!result) return json(request, { error: "رمز الإدارة غير صحيح" }, 401);
+  if (!env.ADMIN_PIN_HASH) {
+    return json(request, { error: "الإدارة غير مهيأة على الخادم بعد" }, 503);
+  }
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const now = Date.now();
+  let state;
+  try {
+    await ensureAuthTable(env);
+    const row = await env.DB.prepare("SELECT * FROM auth_attempts WHERE ip = ?")
+      .bind(ip)
+      .first();
+    state = row
+      ? {
+          failures: row.failures,
+          windowStart: row.window_start,
+          lockedUntil: row.locked_until,
+          lockCount: row.lock_count,
+        }
+      : emptyState();
+  } catch (err) {
+    console.error(err);
+    return json(request, { error: "خدمة الإدارة غير متاحة مؤقتاً" }, 503);
+  }
+
+  const { locked, retryAfterSec } = evaluate(state, now);
+  if (locked) {
+    return json(
+      request,
+      { error: "محاولات كثيرة، انتظر ثم حاول من جديد" },
+      429,
+      { "Retry-After": String(retryAfterSec) },
+    );
+  }
+
+  const ok = await isAdmin(request, env);
+  try {
+    if (ok) {
+      await env.DB.prepare("DELETE FROM auth_attempts WHERE ip = ?").bind(ip).run();
+    } else {
+      const next = onFailure(state, now);
+      await env.DB.prepare(
+        `INSERT INTO auth_attempts (ip, failures, window_start, locked_until, lock_count)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(ip) DO UPDATE SET failures = excluded.failures,
+           window_start = excluded.window_start,
+           locked_until = excluded.locked_until,
+           lock_count = excluded.lock_count`,
+      )
+        .bind(ip, next.failures, next.windowStart, next.lockedUntil, next.lockCount)
+        .run();
+      const after = evaluate(next, now);
+      if (after.locked) {
+        return json(
+          request,
+          { error: "محاولات كثيرة، انتظر ثم حاول من جديد" },
+          429,
+          { "Retry-After": String(after.retryAfterSec) },
+        );
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    return json(request, { error: "خدمة الإدارة غير متاحة مؤقتاً" }, 503);
+  }
+  if (!ok) return json(request, { error: "رمز الإدارة غير صحيح" }, 401);
   return null;
 }
 

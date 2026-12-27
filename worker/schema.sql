@@ -22,3 +22,12 @@ CREATE TABLE IF NOT EXISTS shop (
 );
 INSERT OR IGNORE INTO shop (id, name, is_open, message, updated_at)
 VALUES (1, 'إسبريسو أبو محمود', 1, '', 0);
+
+-- محاولات تخمين رمز الإدارة الفاشلة لكل IP (قفل تصاعدي، انظر src/authguard.js)
+CREATE TABLE IF NOT EXISTS auth_attempts (
+  ip           TEXT PRIMARY KEY,
+  failures     INTEGER NOT NULL DEFAULT 0,
+  window_start INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  lock_count   INTEGER NOT NULL DEFAULT 0
+);
