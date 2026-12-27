@@ -1,6 +1,16 @@
 package me.abiad.baqala.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -80,10 +91,9 @@ fun CustomerScreen(
     var selectedId by remember { mutableStateOf<String?>(null) }
 
     val selected = products.firstOrNull { it.id == selectedId }
-    if (selected != null) {
-        ProductDetailScreen(product = selected, onBack = { selectedId = null })
-        return
-    }
+    // آخر منتج فُتح يبقى مرسوماً أثناء حركة الخروج حتى لا تختفي الصفحة فجأة
+    var lastSelected by remember { mutableStateOf<Product?>(null) }
+    if (selected != null) lastSelected = selected
 
     val visible = products.filter { p ->
         (category == null || p.category == category) &&
@@ -106,6 +116,7 @@ fun CustomerScreen(
     }
     val paged = visible.take(shownCount)
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         // رأس المحل + حالة فاتح/مسكّر
         Surface(color = MaterialTheme.colorScheme.primary) {
@@ -190,7 +201,15 @@ fun CustomerScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(paged, key = { it.id }) { product ->
-                        ProductCard(product, onClick = { selectedId = product.id })
+                        ProductCard(
+                            product,
+                            onClick = { selectedId = product.id },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(220),
+                                placementSpec = spring(stiffness = 380f),
+                                fadeOutSpec = tween(150),
+                            ),
+                        )
                     }
                     if (shownCount < visible.size) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -205,6 +224,23 @@ fun CustomerScreen(
                 }
             }
         }
+    }
+
+    // صفحة المنتج تنزلق فوق الشبكة (من اليسار في RTL) والشبكة تحتها تحتفظ بموضعها وبحثها
+    AnimatedVisibility(
+        visible = selected != null,
+        enter = slideInHorizontally(tween(300)) { -it } + fadeIn(tween(220)),
+        exit = slideOutHorizontally(tween(260)) { -it } + fadeOut(tween(180)),
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            lastSelected?.let { product ->
+                ProductDetailScreen(product = product, onBack = { selectedId = null })
+            }
+        }
+    }
     }
 }
 
@@ -242,13 +278,23 @@ fun ShopStatusBanner(shop: ShopState) {
 }
 
 @Composable
-fun ProductCard(product: Product, onClick: () -> Unit = {}) {
+fun ProductCard(product: Product, onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(stiffness = 500f),
+        label = "pressScale",
+    )
     Card(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.alpha(if (product.available) 1f else 0.65f),
+        modifier = modifier
+            .scale(pressScale)
+            .alpha(if (product.available) 1f else 0.65f),
     ) {
         Column {
             Box {

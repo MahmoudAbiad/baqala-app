@@ -1,6 +1,12 @@
 package me.abiad.baqala.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -55,11 +61,7 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
     var viewerOpen by remember { mutableStateOf(false) }
     BackHandler { if (viewerOpen) viewerOpen = false else onBack() }
 
-    if (viewerOpen) {
-        FullscreenImageViewer(product = product, onClose = { viewerOpen = false })
-        return
-    }
-
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -131,6 +133,16 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
             DetailRow("التوفر", if (product.available) "متوفر بالمحل" else "غير متوفر حالياً")
             if (product.unit.isNotBlank()) DetailRow("الوحدة", product.unit)
         }
+    }
+
+    // المستعرض يكبر من الصورة بتلاشي وتكبير تدريجي، ويرجع بعكسه
+    AnimatedVisibility(
+        visible = viewerOpen,
+        enter = fadeIn(tween(220)) + scaleIn(tween(280), initialScale = 0.85f),
+        exit = fadeOut(tween(200)) + scaleOut(tween(240), targetScale = 0.85f),
+    ) {
+        FullscreenImageViewer(product = product, onClose = { viewerOpen = false })
+    }
     }
 }
 
