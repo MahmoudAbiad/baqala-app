@@ -55,11 +55,15 @@ jobs:
 
       - name: فك مفتاح التوقيع الثابت من الأسرار
         env:
-          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_B64_1: ${{ secrets.ANDROID_KEYSTORE_B64_1 }}
+          ANDROID_KEYSTORE_B64_2: ${{ secrets.ANDROID_KEYSTORE_B64_2 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
-            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/baqala-release.p12"
+          if [ -n "$ANDROID_KEYSTORE_B64_1" ]; then
+            printf '%s%s' "$ANDROID_KEYSTORE_B64_1" "$ANDROID_KEYSTORE_B64_2" | base64 -d > "$RUNNER_TEMP/baqala-release.p12"
+            keytool -list -keystore "$RUNNER_TEMP/baqala-release.p12" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" > /dev/null
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/baqala-release.p12" >> "$GITHUB_ENV"
+            echo "مفتاح التوقيع سليم وقابل للقراءة"
           fi
 
       - name: بناء APK (release مضغوط بـ R8)
