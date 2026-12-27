@@ -27,7 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -52,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -65,6 +65,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.abiad.baqala.data.ImageCompressor
+import me.abiad.baqala.domain.ArabicSearch
 import me.abiad.baqala.domain.Categories
 import me.abiad.baqala.domain.PriceFormat
 import me.abiad.baqala.domain.Product
@@ -159,6 +160,9 @@ fun AdminScreen(
     var message by remember(shop.message) { mutableStateOf(shop.message) }
     var confirmDeleteDemo by remember { mutableStateOf(false) }
     val hasDemo = products.any { it.isDemo }
+    var query by remember { mutableStateOf("") }
+    val visibleProducts = products.filter { ArabicSearch.matches(query, it.name, it.category) }
+    val shopFieldsDirty = shopName.trim() != shop.name || message != shop.message
 
     Column(Modifier.fillMaxSize()) {
         Surface(color = MaterialTheme.colorScheme.primary) {
@@ -167,17 +171,16 @@ fun AdminScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    // في RTL سهم الرجوع يشير لليمين تلقائياً عبر autoMirrored ضمنياً بالاتجاه
-                    Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onPrimary)
                 }
                 Text(
                     "إدارة المحل",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onLogout) { Text("خروج", color = Color.White) }
+                TextButton(onClick = onLogout) { Text("خروج", color = MaterialTheme.colorScheme.onPrimary) }
             }
         }
 
@@ -186,12 +189,23 @@ fun AdminScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                // مفتاح فاتح/مسكّر: أكبر عنصر بالشاشة، ضغطة واحدة
-                val bg = if (shop.isOpen) Color(0xFF2E9E57) else Color(0xFFC62828)
+                // مفتاح فاتح/مسكّر: أكبر عنصر بالشاشة، والصف كامل قابل للضغط
+                val status = LocalBaqalaStatusColors.current
+                val bg = if (shop.isOpen) status.open else status.closed
+                val onBg = if (shop.isOpen) status.onOpen else status.onClosed
                 Surface(
                     color = bg,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        // تبديل الحالة يحفظ الاسم والرسالة الحاليين أيضاً حتى لا يضيعا
+                        onSaveShop(
+                            shop.copy(
+                                isOpen = !shop.isOpen,
+                                name = shopName.trim().ifEmpty { shop.name },
+                                message = message,
+                            ),
+                        )
+                    },
                 ) {
                     Row(
                         Modifier.padding(18.dp),
@@ -200,21 +214,19 @@ fun AdminScreen(
                         Column(Modifier.weight(1f)) {
                             Text(
                                 if (shop.isOpen) "المحل فاتح" else "المحل مسكّر",
-                                color = Color.White,
+                                color = onBg,
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                "الزباين شايفين هذه الحالة بالتطبيق",
-                                color = Color.White.copy(alpha = 0.9f),
+                                "اضغط هنا للتبديل — الزباين شايفين هذه الحالة بالتطبيق",
+                                color = onBg,
                                 fontSize = 14.sp,
                             )
                         }
                         Switch(
                             checked = shop.isOpen,
-                            onCheckedChange = { open ->
-                                onSaveShop(shop.copy(isOpen = open, name = shopName, message = message))
-                            },
+                            onCheckedChange = null,
                             modifier = Modifier.size(width = 72.dp, height = 48.dp),
                         )
                     }
@@ -238,10 +250,26 @@ fun AdminScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(
+                Button(
                     onClick = { onSaveShop(shop.copy(name = shopName.trim().ifEmpty { shop.name }, message = message)) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) { Text("حفظ الاسم والرسالة", fontSize = 17.sp) }
+                    enabled = shopFieldsDirty,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                ) {
+                    Text(
+                        if (shopFieldsDirty) "حفظ الاسم والرسالة" else "الاسم والرسالة محفوظان",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (shopFieldsDirty) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "في تعديل لسا ما انحفظ — اضغط الزر فوق لحفظه",
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
             item {
                 Button(
@@ -266,13 +294,34 @@ fun AdminScreen(
                 }
             }
             item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("دوّر على منتج لتعديله…") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    "المنتجات (${products.size})",
+                    if (query.isBlank()) {
+                        "المنتجات (${products.size})"
+                    } else {
+                        "نتائج البحث (${visibleProducts.size} من ${products.size})"
+                    },
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
+                if (visibleProducts.isEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "ما لقينا منتجاً بهذا الاسم",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 16.sp,
+                    )
+                }
             }
-            items(products, key = { it.id }) { product ->
+            items(visibleProducts, key = { it.id }) { product ->
                 Card(
                     Modifier.fillMaxWidth().clickable { onEditProduct(product) },
                     shape = RoundedCornerShape(14.dp),
@@ -296,7 +345,7 @@ fun AdminScreen(
                                     if (!product.available) append(" • غير متوفر")
                                     if (product.dirty && !product.isDemo) append(" • بانتظار المزامنة")
                                 },
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontSize = 13.sp,
                             )
                         }
@@ -381,11 +430,11 @@ fun EditProductScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع", tint = MaterialTheme.colorScheme.onPrimary)
                 }
                 Text(
                     if (existing == null) "منتج جديد" else "تعديل المنتج",
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -404,13 +453,17 @@ fun EditProductScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 val model: Any? = imageData ?: imageUrl
-                if (model != null) {
+                var imageFailed by remember(model) { mutableStateOf(false) }
+                if (model != null && !imageFailed) {
                     AsyncImage(
                         model = model,
                         contentDescription = "صورة المنتج",
                         contentScale = ContentScale.Crop,
+                        onError = { imageFailed = true },
                         modifier = Modifier.fillMaxSize(),
                     )
+                } else if (name.isNotBlank()) {
+                    LetterTile(name, Modifier.fillMaxSize())
                 } else {
                     Text("بلا صورة بعد", fontSize = 17.sp)
                 }
@@ -478,7 +531,8 @@ fun EditProductScreen(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.clickable { available = !available }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -489,7 +543,7 @@ fun EditProductScreen(
                     )
                     Switch(
                         checked = available,
-                        onCheckedChange = { available = it },
+                        onCheckedChange = null,
                         modifier = Modifier.size(width = 72.dp, height = 48.dp),
                     )
                 }

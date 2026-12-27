@@ -25,7 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -68,7 +67,7 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "رجوع")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
             }
             Text("تفاصيل المنتج", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
@@ -89,7 +88,7 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
                 ) {
                     Text(
                         "غير متوفر حالياً",
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onError,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -97,13 +96,13 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
                 }
             }
             Surface(
-                color = Color.Black.copy(alpha = 0.55f),
+                color = LocalBaqalaStatusColors.current.chipScrim,
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
             ) {
                 Text(
                     "اضغط على الصورة للتكبير",
-                    color = Color.White,
+                    color = LocalBaqalaStatusColors.current.onViewer,
                     fontSize = 12.sp,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
@@ -123,7 +122,7 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
                 if (product.unit.isNotBlank()) {
                     Text(
                         " / ${product.unit}",
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 16.sp,
                     )
                 }
@@ -152,7 +151,7 @@ private fun DetailRow(label: String, value: String) {
         Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 15.sp)
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
         Text(value, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
@@ -179,7 +178,7 @@ fun FullscreenImageViewer(product: Product, onClose: () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(LocalBaqalaStatusColors.current.viewerBackground)
             .onSizeChanged { boxSize = it },
     ) {
         val model: Any? = product.imageUrl ?: product.imageData
@@ -214,33 +213,29 @@ fun FullscreenImageViewer(product: Product, onClose: () -> Unit) {
                 translationY = offset.y,
             )
 
-        if (model != null) {
+        var failed by remember(model) { mutableStateOf(false) }
+        if (model != null && !failed) {
             AsyncImage(
                 model = model,
                 contentDescription = product.name,
                 contentScale = ContentScale.Fit,
+                onError = { failed = true },
                 modifier = gestureModifier,
             )
         } else {
-            Box(gestureModifier, contentAlignment = Alignment.Center) {
-                Text(
-                    product.name.trim().firstOrNull()?.toString() ?: "؟",
-                    fontSize = 96.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-            }
+            // صورة غائبة أو فاشلة: بلاطة الحرف بدل شاشة سوداء فارغة
+            LetterTile(product.name, gestureModifier, fontSize = 96)
         }
 
         IconButton(
             onClick = onClose,
             modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
         ) {
-            Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
+            Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = LocalBaqalaStatusColors.current.onViewer)
         }
         Text(
             product.name,
-            color = Color.White,
+            color = LocalBaqalaStatusColors.current.onViewer,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.align(Alignment.BottomCenter).padding(20.dp),

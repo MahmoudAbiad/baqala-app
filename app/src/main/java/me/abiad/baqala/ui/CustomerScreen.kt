@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +83,7 @@ fun CustomerScreen(
     shop: ShopState,
     products: List<Product>,
     syncing: Boolean,
+    online: Boolean?,
     onRefresh: () -> Unit,
     onAdminClick: () -> Unit,
 ) {
@@ -124,20 +125,33 @@ fun CustomerScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         shop.name,
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onPrimary,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = Color.White)
+                        Icon(Icons.Default.Refresh, contentDescription = "تحديث", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                     TextButton(onClick = onAdminClick) {
-                        Text("إدارة المحل", color = Color.White)
+                        Text("إدارة المحل", color = MaterialTheme.colorScheme.onPrimary)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 ShopStatusBanner(shop)
+            }
+        }
+
+        // بلا اتصال لكن في كاش: شريط هادئ يطمئن الزبون أن المعروض آخر نسخة
+        if (online == false && products.isNotEmpty()) {
+            Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "بلا اتصال — عم نعرض آخر نسخة محفوظة",
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
 
@@ -176,19 +190,73 @@ fun CustomerScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             if (visible.isEmpty()) {
+                // حالات منفصلة: تحميل أولي ≠ بلا نت وبلا كاش ≠ بحث بلا نتائج
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("🧺", fontSize = 48.sp)
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            if (products.isEmpty()) "عم نجيب المنتجات من المحل…" else "ما لقينا شي بهذا البحث",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            "جرّب تصنيفاً ثانياً أو اسحب الشاشة لتحت للتحديث",
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
-                        )
+                        when {
+                            products.isEmpty() && online == null -> {
+                                CircularProgressIndicator(Modifier.size(44.dp))
+                                Spacer(Modifier.height(16.dp))
+                                Text(
+                                    "عم نجيب المنتجات من المحل…",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            products.isEmpty() && online == false -> {
+                                Text(
+                                    "ما في اتصال بالإنترنت",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "المنتجات بتجي من المحل عبر النت، وما في نسخة محفوظة على هاتفك بعد.",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 15.sp,
+                                )
+                                Spacer(Modifier.height(20.dp))
+                                Button(
+                                    onClick = onRefresh,
+                                    enabled = !syncing,
+                                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                                ) {
+                                    Text(
+                                        if (syncing) "عم نحاول…" else "حاول مرة ثانية",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                            products.isEmpty() -> {
+                                Text(
+                                    "لسا ما في منتجات معروضة",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "اسحب الشاشة لتحت للتحديث",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            else -> {
+                                Text(
+                                    "ما لقينا شي بهذا البحث",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    "جرّب كلمة ثانية أو تصنيفاً ثانياً",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = { query = ""; category = null }) {
+                                    Text("مسح البحث والتصنيف", fontSize = 16.sp)
+                                }
+                            }
+                        }
                     }
                 }
             } else {
@@ -246,7 +314,9 @@ fun CustomerScreen(
 
 @Composable
 fun ShopStatusBanner(shop: ShopState) {
-    val bg = if (shop.isOpen) Color(0xFF2E9E57) else Color(0xFFC62828)
+    val status = LocalBaqalaStatusColors.current
+    val bg = if (shop.isOpen) status.open else status.closed
+    val onBg = if (shop.isOpen) status.onOpen else status.onClosed
     val ago = PriceFormat.timeAgo(shop.updatedAt, System.currentTimeMillis())
     Surface(color = bg, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -254,13 +324,13 @@ fun ShopStatusBanner(shop: ShopState) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(Color.White),
+                Modifier.size(12.dp).clip(RoundedCornerShape(50)).background(onBg),
             )
             Spacer(Modifier.size(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     if (shop.isOpen) "فاتح الآن" else "مسكّر حالياً",
-                    color = Color.White,
+                    color = onBg,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -268,7 +338,7 @@ fun ShopStatusBanner(shop: ShopState) {
                 if (details.isNotEmpty()) {
                     Text(
                         details.joinToString(" • "),
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = onBg,
                         fontSize = 13.sp,
                     )
                 }
@@ -307,7 +377,7 @@ fun ProductCard(product: Product, onClick: () -> Unit = {}, modifier: Modifier =
                     ) {
                         Text(
                             "غير متوفر",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onError,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -334,14 +404,14 @@ fun ProductCard(product: Product, onClick: () -> Unit = {}, modifier: Modifier =
                     if (product.unit.isNotBlank()) {
                         Text(
                             " / ${product.unit}",
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 13.sp,
                         )
                     }
                 }
                 Text(
                     product.category,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                 )
             }
@@ -352,7 +422,9 @@ fun ProductCard(product: Product, onClick: () -> Unit = {}, modifier: Modifier =
 @Composable
 fun ProductImage(product: Product, modifier: Modifier = Modifier, thumbSize: Int = 480) {
     val model: Any? = product.imageUrl ?: product.imageData
-    if (model != null) {
+    // رابط موجود لكنه مكسور/بلا نت: نرجع لبلاطة الحرف بدل صندوق فارغ
+    var failed by remember(model) { mutableStateOf(false) }
+    if (model != null && !failed) {
         // مصغّرة خفيفة للشبكة مع ظهور تدريجي؛ الصورة الكاملة بصفحة المنتج والمستعرض
         val request = ImageRequest.Builder(LocalContext.current)
             .data(model)
@@ -361,23 +433,29 @@ fun ProductImage(product: Product, modifier: Modifier = Modifier, thumbSize: Int
             .build()
         AsyncImage(
             model = request,
-            contentDescription = product.name,
+            contentDescription = null,
             contentScale = ContentScale.Crop,
             placeholder = ColorPainter(MaterialTheme.colorScheme.primaryContainer),
+            onError = { failed = true },
             modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
         )
     } else {
-        // بلا صورة: حرف أول الاسم على خلفية هادئة
-        Box(
-            modifier.background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                product.name.trim().firstOrNull()?.toString() ?: "؟",
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-        }
+        LetterTile(product.name, modifier)
+    }
+}
+
+/** بلاطة حرف أول الاسم: بديل الصورة الغائبة أو الفاشلة. */
+@Composable
+fun LetterTile(name: String, modifier: Modifier = Modifier, fontSize: Int = 44) {
+    Box(
+        modifier.background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            name.trim().firstOrNull()?.toString() ?: "؟",
+            fontSize = fontSize.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }

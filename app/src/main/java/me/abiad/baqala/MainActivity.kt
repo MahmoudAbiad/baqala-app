@@ -60,6 +60,7 @@ private fun BaqalaRoot(vm: MainViewModel = viewModel()) {
     val products by vm.products.collectAsState()
     val shop by vm.shop.collectAsState()
     val syncing by vm.syncing.collectAsState()
+    val online by vm.online.collectAsState()
     val hasPin by vm.hasPin.collectAsState()
     val adminSession by vm.adminSession.collectAsState()
     val notice by vm.notice.collectAsState()
@@ -102,6 +103,7 @@ private fun BaqalaRoot(vm: MainViewModel = viewModel()) {
                     shop = shop,
                     products = products,
                     syncing = syncing,
+                    online = online,
                     onRefresh = { vm.refresh() },
                     onAdminClick = {
                         if (adminSession) screen = Screen.Admin else showPin = true

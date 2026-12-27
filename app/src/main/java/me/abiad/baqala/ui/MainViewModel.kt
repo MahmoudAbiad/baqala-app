@@ -39,6 +39,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _syncing = MutableStateFlow(false)
     val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
 
+    /**
+     * حالة الاتصال لشاشة الزبون: null = لسا ما حاولنا، true = آخر مزامنة نجحت،
+     * false = آخر محاولة فشلت (بلا نت غالباً). مع وقت آخر نجاح إن وُجد.
+     */
+    private val _online = MutableStateFlow<Boolean?>(null)
+    val online: StateFlow<Boolean?> = _online.asStateFlow()
+    val lastSync: StateFlow<Long> = settings.lastSync
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
+
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
@@ -54,6 +63,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _syncing.value = true
             val reached = repository.sync()
+            _online.value = reached
             _syncing.value = false
             if (!silent) {
                 _notice.value = if (reached) "تم التحديث" else "لا يوجد اتصال — عم نعرض آخر نسخة محفوظة"
