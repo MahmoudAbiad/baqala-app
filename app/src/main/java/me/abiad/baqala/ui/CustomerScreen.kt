@@ -67,6 +67,13 @@ fun CustomerScreen(
 ) {
     var query by remember { mutableStateOf("") }
     var category by remember { mutableStateOf<String?>(null) }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+
+    val selected = products.firstOrNull { it.id == selectedId }
+    if (selected != null) {
+        ProductDetailScreen(product = selected, onBack = { selectedId = null })
+        return
+    }
 
     val visible = products.filter { p ->
         (category == null || p.category == category) &&
@@ -155,7 +162,9 @@ fun CustomerScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(visible, key = { it.id }) { product -> ProductCard(product) }
+                    items(visible, key = { it.id }) { product ->
+                        ProductCard(product, onClick = { selectedId = product.id })
+                    }
                 }
             }
         }
@@ -196,8 +205,9 @@ fun ShopStatusBanner(shop: ShopState) {
 }
 
 @Composable
-fun ProductCard(product: Product) {
+fun ProductCard(product: Product, onClick: () -> Unit = {}) {
     Card(
+        onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
