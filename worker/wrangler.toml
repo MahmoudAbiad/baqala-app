@@ -4,11 +4,12 @@ main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-# بعد إنشاء قاعدة D1 (wrangler d1 create baqala) ضع database_id الحقيقي هنا.
+# قاعدة D1 منشأة فعلياً على حساب محمود (2026-12-27) والـ Worker منشور:
+# https://baqala-api.abiad.me (و https://baqala-api.mahmoud-so-media.workers.dev)
 [[d1_databases]]
 binding = "DB"
 database_name = "baqala"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "66ffa5a2-459a-42fe-a90d-9a3e01c8f8a4"
 
 # السر ADMIN_PIN_HASH لا يوضع هنا أبداً:
 #   wrangler secret put ADMIN_PIN_HASH
