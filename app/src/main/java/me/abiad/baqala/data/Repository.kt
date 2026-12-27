@@ -33,7 +33,10 @@ class Repository(
 
     /** أول تشغيل: منتجات حقيقية بصورها + تجريبية موسومة. */
     suspend fun seedIfNeeded() {
-        if (db.products().count() > 0) return
+        if (db.products().count() > 0) {
+            repairSeedImages()
+            return
+        }
         val now = System.currentTimeMillis()
         val items = mutableListOf<Product>()
         for (item in SeedCatalog.real) {
@@ -50,6 +53,29 @@ class Repository(
             db.shop().upsert(ShopEntity.from(ShopState(updatedAt = now)))
         }
         settings.setSeeded()
+    }
+
+    /**
+     * إصلاح ذاتي: نسخة سابقة حذفت الصورة المحلية بعد رفعها للخادم،
+     * وتبيّن أن صور الخادم خُزنت تالفة. نسترجع صور الكتالوج من أصول
+     * التطبيق ونوسمها dirty لتُرفع من جديد بصيغة سليمة عند مزامنة الإدارة.
+     */
+    private suspend fun repairSeedImages() {
+        for (item in SeedCatalog.real) {
+            val asset = item.asset ?: continue
+            val entity = db.products().getById(item.id) ?: continue
+            if (entity.imageData != null || entity.deleted) continue
+            val bytes = runCatching {
+                context.assets.open(asset).use { it.readBytes() }
+            }.getOrNull() ?: continue
+            db.products().upsert(
+                entity.copy(
+                    imageData = bytes,
+                    dirty = true,
+                    updatedAt = System.currentTimeMillis(),
+                ),
+            )
+        }
     }
 
     suspend fun saveProduct(product: Product) {
@@ -118,12 +144,11 @@ class Repository(
                 if (api.deleteProduct(product.id, pin)) db.products().deleteById(product.id)
             } else {
                 api.pushProduct(product, pin)?.let { confirmed ->
-                    // الصورة صارت على الخادم: نستبدل الـ BLOB المحلي برابطها لتوفير المساحة
+                    // نحتفظ بالصورة المحلية دائماً: عرض فوري بلا نت، واحتياط إن فشل رابط الخادم
                     db.products().upsert(
                         ProductEntity.from(
                             product.copy(
                                 imageUrl = confirmed.imageUrl ?: product.imageUrl,
-                                imageData = if (confirmed.imageUrl != null) null else product.imageData,
                                 dirty = false,
                             ),
                         ),

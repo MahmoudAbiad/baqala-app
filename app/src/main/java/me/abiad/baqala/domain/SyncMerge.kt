@@ -23,7 +23,11 @@ object SyncMerge {
                     if (l.dirty) result += l
                 }
                 l.dirty && l.updatedAt >= r.updatedAt -> result += l
-                r.updatedAt > l.updatedAt -> result += r.copy(dirty = false, deleted = false, isDemo = false)
+                // نحتفظ بالصورة المحلية احتياطاً حتى لو فازت نسخة الخادم
+                r.updatedAt > l.updatedAt -> result += r.copy(
+                    dirty = false, deleted = false, isDemo = false,
+                    imageData = l.imageData,
+                )
                 else -> result += l.copy(dirty = false)
             }
         }

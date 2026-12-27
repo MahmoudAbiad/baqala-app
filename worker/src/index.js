@@ -167,7 +167,8 @@ async function api(request, env, path) {
       )
         .bind(
           value.id, value.name, value.price, value.category, value.unit,
-          value.available ? 1 : 0, value.image, value.updatedAt,
+          // D1 يخزن BLOB من ArrayBuffer؛ تمرير Uint8Array كان يخزن قيمة فارغة/تالفة
+          value.available ? 1 : 0, value.image.buffer, value.updatedAt,
         )
         .run();
     } else {
@@ -205,13 +206,21 @@ async function api(request, env, path) {
       .bind(id)
       .first();
     if (!row?.image) return json(request, { error: "لا توجد صورة" }, 404);
+    // D1 قد يرجع BLOB بصيغ مختلفة حسب العميل؛ نوحّدها إلى بايتات JPEG
+    const bytes = row.image instanceof ArrayBuffer
+      ? new Uint8Array(row.image)
+      : Array.isArray(row.image)
+        ? Uint8Array.from(row.image)
+        : new Uint8Array(row.image);
+    if (bytes.byteLength === 0) return json(request, { error: "لا توجد صورة" }, 404);
     const etag = `"${id}-${row.updated_at}"`;
     if (request.headers.get("If-None-Match") === etag) {
       return new Response(null, { status: 304, headers: { ETag: etag } });
     }
-    return new Response(row.image, {
+    return new Response(bytes, {
       headers: {
         "Content-Type": row.image_type ?? "image/jpeg",
+        "Content-Length": String(bytes.byteLength),
         // الرابط يحمل ?v=updated_at فالمحتوى ثابت لكل رابط
         "Cache-Control": "public, max-age=31536000, immutable",
         ETag: etag,
