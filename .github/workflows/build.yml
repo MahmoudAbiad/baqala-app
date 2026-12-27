@@ -53,7 +53,20 @@ jobs:
       - name: اختبارات الوحدة
         run: gradle testDebugUnitTest --stacktrace
 
+      - name: فك مفتاح التوقيع الثابت من الأسرار
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/baqala-release.p12"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/baqala-release.p12" >> "$GITHUB_ENV"
+          fi
+
       - name: بناء APK (release مضغوط بـ R8)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --stacktrace
 
       - name: تجهيز الأصول (APK + QR)
@@ -78,4 +91,4 @@ jobs:
           gh release create "build-${{ github.run_number }}" \
             dist/baqala.apk dist/baqala-qr.png \
             --title "إسبريسو أبو محمود — بناء ${{ github.run_number }}" \
-            --notes "APK تطبيق المحل (v1 للتجربة، موقّع بمفتاح debug — انظر README قبل التوزيع للزباين). رابط التحميل الثابت: https://github.com/${{ github.repository }}/releases/latest/download/baqala.apk"
+            --notes "APK تطبيق إسبريسو أبو محمود، موقّع بمفتاح الإصدار الثابت. رابط التحميل الثابت: https://github.com/${{ github.repository }}/releases/latest/download/baqala.apk"
