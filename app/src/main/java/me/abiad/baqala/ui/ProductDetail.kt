@@ -78,7 +78,7 @@ fun ProductDetailScreen(product: Product, onBack: () -> Unit) {
                 .clip(RoundedCornerShape(20.dp))
                 .clickable { viewerOpen = true },
         ) {
-            ProductImage(product, Modifier.fillMaxWidth().aspectRatio(1f))
+            ProductImage(product, Modifier.fillMaxWidth().aspectRatio(1f), thumbSize = 1080)
             if (!product.available) {
                 Surface(
                     color = MaterialTheme.colorScheme.error,

@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -35,10 +38,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,7 +55,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import me.abiad.baqala.domain.ArabicSearch
 import me.abiad.baqala.domain.Categories
 import me.abiad.baqala.domain.PriceFormat
@@ -79,6 +89,22 @@ fun CustomerScreen(
         (category == null || p.category == category) &&
             ArabicSearch.matches(query, p.name, p.category)
     }
+
+    // تحميل تدريجي: نعرض دفعة أولى ثم نزيد كلما اقترب الزبون من آخر المعروض،
+    // حتى لا تُرسم كل البطاقات والصور دفعة واحدة على هاتف ضعيف.
+    val pageSize = 24
+    var shownCount by remember(query, category) { mutableIntStateOf(pageSize) }
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(gridState, visible.size) {
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .distinctUntilChanged()
+            .collect { lastVisible ->
+                if (lastVisible >= shownCount - 6 && shownCount < visible.size) {
+                    shownCount = (shownCount + pageSize).coerceAtMost(visible.size)
+                }
+            }
+    }
+    val paged = visible.take(shownCount)
 
     Column(Modifier.fillMaxSize()) {
         // رأس المحل + حالة فاتح/مسكّر
@@ -157,13 +183,24 @@ fun CustomerScreen(
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 160.dp),
+                    state = gridState,
                     contentPadding = PaddingValues(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(visible, key = { it.id }) { product ->
+                    items(paged, key = { it.id }) { product ->
                         ProductCard(product, onClick = { selectedId = product.id })
+                    }
+                    if (shownCount < visible.size) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(Modifier.size(28.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -267,13 +304,20 @@ fun ProductCard(product: Product, onClick: () -> Unit = {}) {
 }
 
 @Composable
-fun ProductImage(product: Product, modifier: Modifier = Modifier) {
+fun ProductImage(product: Product, modifier: Modifier = Modifier, thumbSize: Int = 480) {
     val model: Any? = product.imageData ?: product.imageUrl
     if (model != null) {
+        // مصغّرة خفيفة للشبكة مع ظهور تدريجي؛ الصورة الكاملة بصفحة المنتج والمستعرض
+        val request = ImageRequest.Builder(LocalContext.current)
+            .data(model)
+            .size(thumbSize)
+            .crossfade(true)
+            .build()
         AsyncImage(
-            model = model,
+            model = request,
             contentDescription = product.name,
             contentScale = ContentScale.Crop,
+            placeholder = ColorPainter(MaterialTheme.colorScheme.primaryContainer),
             modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
         )
     } else {
