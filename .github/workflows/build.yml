@@ -1,0 +1,81 @@
+name: Build APK
+
+# كل push على main: اختبارات + بناء APK + نشر Release باسم أصل ثابت baqala.apk
+# حتى رابط https://github.com/MahmoudAbiad/baqala-app/releases/latest/download/baqala.apk
+# يبقى ثابتاً ويصلح للـ QR المعلّق قدام المحل.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: اختبارات الـ Worker
+        working-directory: worker
+        run: node --test
+
+  android:
+    runs-on: ubuntu-latest
+    needs: worker-tests
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: استعادة الصور الثنائية من base64
+        run: bash tools/restore_binaries.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # بلا gradle-wrapper.jar ثنائي بالمستودع: نستعمل Gradle مباشرة من CI
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: اختبارات الوحدة
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: بناء APK (release مضغوط بـ R8)
+        run: gradle assembleRelease --stacktrace
+
+      - name: تجهيز الأصول (APK + QR)
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/baqala.apk
+          ls -lh dist/baqala.apk
+          pip install --quiet segno
+          python3 tools/make_qr.py --out dist/baqala-qr.png
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baqala-apk
+          path: dist/
+
+      - name: نشر Release برابط ثابت
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" \
+            dist/baqala.apk dist/baqala-qr.png \
+            --title "إسبريسو أبو محمود — بناء ${{ github.run_number }}" \
+            --notes "APK تطبيق المحل (v1 للتجربة، موقّع بمفتاح debug — انظر README قبل التوزيع للزباين). رابط التحميل الثابت: https://github.com/${{ github.repository }}/releases/latest/download/baqala.apk"
