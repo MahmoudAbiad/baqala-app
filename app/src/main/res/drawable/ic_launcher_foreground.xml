@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- سلة تسوق بسيطة مرسومة كـ vector: بلا ملفات PNG ثقيلة -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M28,34 L80,34 L74,72 L34,72 Z" />
+    <path android:fillColor="#1B6B3A"
+        android:pathData="M38,44 L42,44 L41,62 L37,62 Z M52,44 L56,44 L56,62 L52,62 Z M66,44 L70,44 L71,62 L67,62 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M40,34 C40,24 46,18 54,18 C62,18 68,24 68,34 L62,34 C62,27 58,24 54,24 C50,24 46,27 46,34 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M38,84 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0 M70,84 m-5,0 a5,5 0 1,0 10,0 a5,5 0 1,0 -10,0" />
+</vector>

@@ -1,0 +1,17 @@
+*.iml
+.gradle/
+build/
+app/build/
+local.properties
+.local/
+# ثنائيات تُستعاد من .b64 وقت البناء (انظر tools/restore_binaries.sh)
+app/src/main/assets/seed/*.jpg
+qr/*.png
+# أسرار لا تدخل المستودع أبداً
+*.jks
+*.keystore
+*.p12
+key.properties
+.dev.vars
+node_modules/
+.wrangler/

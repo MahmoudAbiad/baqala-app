@@ -1,0 +1,15 @@
+# إعداد Cloudflare Worker — خطوات النشر كاملة في README الرئيسي.
+name = "baqala-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# بعد إنشاء قاعدة D1 (wrangler d1 create baqala) ضع database_id الحقيقي هنا.
+[[d1_databases]]
+binding = "DB"
+database_name = "baqala"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# السر ADMIN_PIN_HASH لا يوضع هنا أبداً:
+#   wrangler secret put ADMIN_PIN_HASH
+# قيمته = SHA-256 لرمز إدارة الأب بصيغة hex (طريقة حسابها في README).
