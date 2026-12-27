@@ -61,10 +61,13 @@ class Repository(
      * التطبيق ونوسمها dirty لتُرفع من جديد بصيغة سليمة عند مزامنة الإدارة.
      */
     private suspend fun repairSeedImages() {
+        // نسخة صور الكتالوج: 1 = صورة إندومي بالكاسة بدل الصحن
+        val imageVersion = settings.seedImageVersion()
         for (item in SeedCatalog.real) {
             val asset = item.asset ?: continue
             val entity = db.products().getById(item.id) ?: continue
-            if (entity.imageData != null || entity.deleted) continue
+            val forceRefresh = imageVersion < 1 && item.id == "seed-indomie-ready"
+            if ((entity.imageData != null && !forceRefresh) || entity.deleted) continue
             val bytes = runCatching {
                 context.assets.open(asset).use { it.readBytes() }
             }.getOrNull() ?: continue
@@ -76,6 +79,7 @@ class Repository(
                 ),
             )
         }
+        if (imageVersion < 1) settings.setSeedImageVersion(1)
     }
 
     suspend fun saveProduct(product: Product) {

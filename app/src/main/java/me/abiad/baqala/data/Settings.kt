@@ -2,6 +2,7 @@ package me.abiad.baqala.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -21,6 +22,7 @@ class Settings(private val context: Context) {
         val ADMIN_SESSION = booleanPreferencesKey("admin_session")
         val SEEDED = booleanPreferencesKey("seeded")
         val LAST_SYNC = longPreferencesKey("last_sync")
+        val SEED_IMAGE_VERSION = intPreferencesKey("seed_image_version")
     }
 
     val pinHash: Flow<String?> = context.dataStore.data.map { it[Keys.PIN_HASH] }
@@ -55,6 +57,13 @@ class Settings(private val context: Context) {
 
     suspend fun setSeeded() {
         context.dataStore.edit { it[Keys.SEEDED] = true }
+    }
+
+    suspend fun seedImageVersion(): Int =
+        context.dataStore.data.first()[Keys.SEED_IMAGE_VERSION] ?: 0
+
+    suspend fun setSeedImageVersion(version: Int) {
+        context.dataStore.edit { it[Keys.SEED_IMAGE_VERSION] = version }
     }
 
     suspend fun setLastSync(at: Long) {
