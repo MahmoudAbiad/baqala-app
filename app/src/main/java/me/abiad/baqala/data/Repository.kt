@@ -39,11 +39,9 @@ class Repository(
         }
         val now = System.currentTimeMillis()
         val items = mutableListOf<Product>()
+        // الصور من الخادم فقط، لا صور مدمجة بالتطبيق (قرار محمود 2026-12-27)
         for (item in SeedCatalog.real) {
-            val bytes = item.asset?.let {
-                runCatching { context.assets.open(it).use { s -> s.readBytes() } }.getOrNull()
-            }
-            items += SeedCatalog.toProduct(item, bytes, isDemo = false, now = now)
+            items += SeedCatalog.toProduct(item, null, isDemo = false, now = now)
         }
         for (item in SeedCatalog.demo) {
             items += SeedCatalog.toProduct(item, null, isDemo = true, now = now)
@@ -56,30 +54,18 @@ class Repository(
     }
 
     /**
-     * إصلاح ذاتي: نسخة سابقة حذفت الصورة المحلية بعد رفعها للخادم،
-     * وتبيّن أن صور الخادم خُزنت تالفة. نسترجع صور الكتالوج من أصول
-     * التطبيق ونوسمها dirty لتُرفع من جديد بصيغة سليمة عند مزامنة الإدارة.
+     * الصور من الخادم فقط: نمسح أي صورة كتالوج محلية قديمة مرة واحدة
+     * حتى لا تحجب نسخة الخادم الأحدث، وبعدها Coil يكاش صور الخادم على القرص.
      */
     private suspend fun repairSeedImages() {
-        // نسخة صور الكتالوج: 1 = صورة إندومي بالكاسة بدل الصحن
-        val imageVersion = settings.seedImageVersion()
+        if (settings.seedImageVersion() >= 2) return
         for (item in SeedCatalog.real) {
-            val asset = item.asset ?: continue
             val entity = db.products().getById(item.id) ?: continue
-            val forceRefresh = imageVersion < 1 && item.id == "seed-indomie-ready"
-            if ((entity.imageData != null && !forceRefresh) || entity.deleted) continue
-            val bytes = runCatching {
-                context.assets.open(asset).use { it.readBytes() }
-            }.getOrNull() ?: continue
-            db.products().upsert(
-                entity.copy(
-                    imageData = bytes,
-                    dirty = true,
-                    updatedAt = System.currentTimeMillis(),
-                ),
-            )
+            if (entity.imageData != null) {
+                db.products().upsert(entity.copy(imageData = null))
+            }
         }
-        if (imageVersion < 1) settings.setSeedImageVersion(1)
+        settings.setSeedImageVersion(2)
     }
 
     suspend fun saveProduct(product: Product) {
@@ -148,11 +134,12 @@ class Repository(
                 if (api.deleteProduct(product.id, pin)) db.products().deleteById(product.id)
             } else {
                 api.pushProduct(product, pin)?.let { confirmed ->
-                    // نحتفظ بالصورة المحلية دائماً: عرض فوري بلا نت، واحتياط إن فشل رابط الخادم
+                    // الصورة صارت على الخادم: نمسح المحلية ونعتمد رابط الخادم وكاش Coil
                     db.products().upsert(
                         ProductEntity.from(
                             product.copy(
                                 imageUrl = confirmed.imageUrl ?: product.imageUrl,
+                                imageData = if (confirmed.imageUrl != null) null else product.imageData,
                                 dirty = false,
                             ),
                         ),

@@ -21,7 +21,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import me.abiad.baqala.domain.Product
 import me.abiad.baqala.ui.AdminScreen
 import me.abiad.baqala.ui.BaqalaTheme
@@ -62,6 +67,19 @@ private fun BaqalaRoot(vm: MainViewModel = viewModel()) {
     var screen by remember { mutableStateOf<Screen>(Screen.Customer) }
     var showPin by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+
+    // تحديث شبه آني: مزامنة عند فتح التطبيق/العودة إليه، ثم كل 20 ثانية وهو مفتوح،
+    // حتى تصل تعديلات الأب وحالة فاتح/مسكّر للزبون دون سحب يدوي.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            vm.refresh(silent = true)
+            while (isActive) {
+                delay(20_000)
+                vm.refresh(silent = true)
+            }
+        }
+    }
 
     LaunchedEffect(notice) {
         notice?.let {

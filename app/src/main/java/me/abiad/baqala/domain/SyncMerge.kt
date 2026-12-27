@@ -26,7 +26,7 @@ object SyncMerge {
                 // نحتفظ بالصورة المحلية احتياطاً حتى لو فازت نسخة الخادم
                 r.updatedAt > l.updatedAt -> result += r.copy(
                     dirty = false, deleted = false, isDemo = false,
-                    imageData = l.imageData,
+                    imageData = if (r.imageUrl != null) null else l.imageData,
                 )
                 else -> result += l.copy(dirty = false)
             }

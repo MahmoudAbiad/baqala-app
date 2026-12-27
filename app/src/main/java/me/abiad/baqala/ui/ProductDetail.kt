@@ -182,7 +182,7 @@ fun FullscreenImageViewer(product: Product, onClose: () -> Unit) {
             .background(Color.Black)
             .onSizeChanged { boxSize = it },
     ) {
-        val model: Any? = product.imageData ?: product.imageUrl
+        val model: Any? = product.imageUrl ?: product.imageData
         val gestureModifier = Modifier
             .fillMaxSize()
             .pointerInput(Unit) {

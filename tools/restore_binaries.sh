@@ -5,6 +5,9 @@
 # تُنقل إلى .local/restored-b64/ حتى لا تدخل أصول التطبيق وتبقى قابلة للاسترجاع.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# قرار محمود: صور المنتجات من الخادم فقط، لا صور مدمجة بالتطبيق.
+# نحذف مجلد بذرة الصور قبل البناء حتى لو بقيت ملفاته بالمستودع مؤقتاً.
+rm -rf app/src/main/assets/seed
 find . -name '*.b64' -not -path './build/*' -not -path './.local/*' -not -path './app/build/*' | while read -r encoded; do
   target="${encoded%.b64}"
   mkdir -p "$(dirname "$target")"

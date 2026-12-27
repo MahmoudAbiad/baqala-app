@@ -127,7 +127,7 @@ object SeedCatalog {
         imageUrl = null,
         imageData = imageData,
         updatedAt = now,
-        dirty = !isDemo, // الحقيقية تُرفع للخادم عند أول مزامنة إدارة
+        dirty = false, // الخادم مصدر الحقيقة؛ البذرة للعرض الأول فقط ولا تُرفع فوقه
         deleted = false,
         isDemo = isDemo,
     )

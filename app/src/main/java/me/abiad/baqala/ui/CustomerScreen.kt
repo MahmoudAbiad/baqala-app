@@ -351,7 +351,7 @@ fun ProductCard(product: Product, onClick: () -> Unit = {}, modifier: Modifier =
 
 @Composable
 fun ProductImage(product: Product, modifier: Modifier = Modifier, thumbSize: Int = 480) {
-    val model: Any? = product.imageData ?: product.imageUrl
+    val model: Any? = product.imageUrl ?: product.imageData
     if (model != null) {
         // مصغّرة خفيفة للشبكة مع ظهور تدريجي؛ الصورة الكاملة بصفحة المنتج والمستعرض
         val request = ImageRequest.Builder(LocalContext.current)
