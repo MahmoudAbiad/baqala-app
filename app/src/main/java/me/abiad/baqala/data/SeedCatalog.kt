@@ -23,7 +23,7 @@ object SeedCatalog {
         SeedItem("seed-espresso-plain", "إسبريسو سادة", "مشروبات وأكل جاهز", "كوب", "seed/espresso-plain.jpg", price = 40.0),
         SeedItem("seed-espresso-with-creamer", "إسبريسو مع مبيّض", "مشروبات وأكل جاهز", "كوب", "seed/espresso-with-creamer.jpg", price = 50.0),
         SeedItem("seed-tea-cup", "شاي جاهز", "مشروبات وأكل جاهز", "كوب", "seed/tea-cup.jpg", price = 25.0),
-        SeedItem("seed-indomie-ready", "إندومي جاهزة", "مشروبات وأكل جاهز", "صحن", "seed/indomie-ready.jpg", price = 75.0),
+        SeedItem("seed-indomie-ready", "إندومي جاهزة بالكاسة", "مشروبات وأكل جاهز", "كاسة", "seed/indomie-ready.jpg", price = 75.0),
         SeedItem("seed-nescafe-cup", "نسكافيه جاهز", "مشروبات وأكل جاهز", "كوب", "seed/nescafe-cup.jpg", price = 25.0),
         SeedItem("seed-city-cafe-prime-3in1", "قهوة سيتي كافيه برايم 3in1", "مشروبات ساخنة", "ظرف", "seed/city-cafe-prime-3in1.jpg", price = null),
         SeedItem("seed-city-cafe-no-added-sugar", "قهوة سيتي كافيه بدون سكر مضاف", "مشروبات ساخنة", "ظرف", "seed/city-cafe-no-added-sugar.jpg", price = null),

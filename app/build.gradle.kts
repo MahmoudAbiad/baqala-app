@@ -21,6 +21,21 @@ android {
         buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
     }
 
+    // مفتاح التوقيع الثابت يأتي من GitHub Actions secrets وقت البناء فقط،
+    // ولا يدخل هذا المستودع العام أبداً. بلا أسرار (بناء محلي) يرجع لـ debug.
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS") ?: "baqala"
+                keyPassword = System.getenv("KEY_PASSWORD")
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -29,11 +44,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // v1: توقيع debug للتجربة فقط.
-            // قبل الطباعة/التوزيع للزباين: أنشئ مفتاح توقيع ثابتاً وضعه في
-            // GitHub Actions secrets (انظر README) حتى التحديثات تنثبّت فوق القديم.
-            // لا تضع أي مفتاح توقيع داخل هذا المستودع العام أبداً.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (System.getenv("ANDROID_KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfigs.getByName("debug")
+            } else {
+                signingConfigs.getByName("release")
+            }
         }
     }
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import me.abiad.baqala.domain.ArabicSearch
 import me.abiad.baqala.domain.Categories
 import me.abiad.baqala.domain.PriceFormat
 import me.abiad.baqala.domain.Product
@@ -69,7 +70,7 @@ fun CustomerScreen(
 
     val visible = products.filter { p ->
         (category == null || p.category == category) &&
-            (query.isBlank() || p.name.contains(query.trim(), ignoreCase = true))
+            ArabicSearch.matches(query, p.name, p.category)
     }
 
     Column(Modifier.fillMaxSize()) {

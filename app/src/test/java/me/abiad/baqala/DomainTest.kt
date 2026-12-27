@@ -112,3 +112,23 @@ class SyncMergeTest {
         assertEquals("نفتح ٤", merged.message)
     }
 }
+
+class ArabicSearchTest {
+    @Test fun `همزات الألف متكافئة`() {
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("اندومي", "إندومي جاهزة بالكاسة"))
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("إندومي", "اندومي جاهزة"))
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("أعشاب", "شاي وأعشاب"))
+    }
+
+    @Test fun `تاء مربوطة وألف مقصورة وتشكيل`() {
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("قهوه", "قهوة مثلجة"))
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("متة", "خارطة متة"))
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("شاي", "شَاي أخضر"))
+    }
+
+    @Test fun `كلمات متعددة بأي ترتيب وأرقام`() {
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("كاسة اندومي", "إندومي جاهزة بالكاسة"))
+        assertTrue(me.abiad.baqala.domain.ArabicSearch.matches("1 لتر", "مياه دريكيش ١ لتر"))
+        assertFalse(me.abiad.baqala.domain.ArabicSearch.matches("بيبسي", "سفن أب 1 لتر"))
+    }
+}
