@@ -181,7 +181,7 @@ fun CustomerScreen(
                         Text("🧺", fontSize = 48.sp)
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            if (products.isEmpty()) "لسا ما في منتجات معروضة" else "ما لقينا شي بهذا البحث",
+                            if (products.isEmpty()) "عم نجيب المنتجات من المحل…" else "ما لقينا شي بهذا البحث",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                         )

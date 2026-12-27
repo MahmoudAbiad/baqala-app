@@ -31,41 +31,25 @@ class Repository(
     val shop: Flow<ShopState> =
         db.shop().observe().map { it?.toDomain() ?: ShopState() }
 
-    /** أول تشغيل: منتجات حقيقية بصورها + تجريبية موسومة. */
+    /**
+     * لا بذرة ولا بطاقات افتراضية (قرار محمود 2026-12-27):
+     * المنتجات والصور تُجلب من الخادم، وRoom كاش فقط بعد أول جلب.
+     * هنا نمسح التجريبي القديم وأي صورة محلية قديمة مرة واحدة.
+     */
     suspend fun seedIfNeeded() {
-        if (db.products().count() > 0) {
-            repairSeedImages()
-            return
+        db.products().deleteDemo()
+        if (settings.seedImageVersion() < 3) {
+            for (entity in db.products().all()) {
+                if (entity.imageData != null && entity.id.startsWith("seed-")) {
+                    db.products().upsert(entity.copy(imageData = null, dirty = false))
+                }
+            }
+            settings.setSeedImageVersion(3)
         }
-        val now = System.currentTimeMillis()
-        val items = mutableListOf<Product>()
-        // الصور من الخادم فقط، لا صور مدمجة بالتطبيق (قرار محمود 2026-12-27)
-        for (item in SeedCatalog.real) {
-            items += SeedCatalog.toProduct(item, null, isDemo = false, now = now)
-        }
-        for (item in SeedCatalog.demo) {
-            items += SeedCatalog.toProduct(item, null, isDemo = true, now = now)
-        }
-        db.products().upsertAll(items.map { ProductEntity.from(it) })
         if (db.shop().get() == null) {
-            db.shop().upsert(ShopEntity.from(ShopState(updatedAt = now)))
+            db.shop().upsert(ShopEntity.from(ShopState(updatedAt = 0L)))
         }
         settings.setSeeded()
-    }
-
-    /**
-     * الصور من الخادم فقط: نمسح أي صورة كتالوج محلية قديمة مرة واحدة
-     * حتى لا تحجب نسخة الخادم الأحدث، وبعدها Coil يكاش صور الخادم على القرص.
-     */
-    private suspend fun repairSeedImages() {
-        if (settings.seedImageVersion() >= 2) return
-        for (item in SeedCatalog.real) {
-            val entity = db.products().getById(item.id) ?: continue
-            if (entity.imageData != null) {
-                db.products().upsert(entity.copy(imageData = null))
-            }
-        }
-        settings.setSeedImageVersion(2)
     }
 
     suspend fun saveProduct(product: Product) {

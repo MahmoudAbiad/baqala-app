@@ -23,12 +23,12 @@ object SyncMerge {
                     if (l.dirty) result += l
                 }
                 l.dirty && l.updatedAt >= r.updatedAt -> result += l
-                // نحتفظ بالصورة المحلية احتياطاً حتى لو فازت نسخة الخادم
-                r.updatedAt > l.updatedAt -> result += r.copy(
+                // الخادم مصدر الحقيقة: النسخة المحلية النظيفة تُستبدل بنسخته دائماً
+                // (بذرة قديمة بتوقيت أحدث كانت تحجب روابط صور الخادم)
+                else -> result += r.copy(
                     dirty = false, deleted = false, isDemo = false,
                     imageData = if (r.imageUrl != null) null else l.imageData,
                 )
-                else -> result += l.copy(dirty = false)
             }
         }
         for (r in remote) {
